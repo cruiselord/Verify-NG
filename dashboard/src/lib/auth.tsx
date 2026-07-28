@@ -58,26 +58,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const storedKey = localStorage.getItem("api_key");
     const storedToken = localStorage.getItem("access_token");
 
+    if (storedKey) {
+      setApiKeyState(storedKey);
+    }
     if (storedToken) {
       setToken(storedToken);
+    }
+
+    if (storedToken) {
       api.getMe(storedToken)
-        .then((p) => {
-          setProfile(p);
-          if (storedKey) {
-            setApiKeyState(storedKey);
-          }
-        })
+        .then((p) => setProfile(p))
         .catch(() => {
           localStorage.removeItem("access_token");
-          if (storedKey) {
-            api.health().then(() => setApiKeyState(storedKey)).catch(() => {}).finally(() => setIsLoading(false));
-          } else {
+          if (!storedKey) {
             setIsLoading(false);
           }
         })
         .finally(() => setIsLoading(false));
     } else if (storedKey) {
-      setApiKeyState(storedKey);
       api.health()
         .then(() => {})
         .catch(() => localStorage.removeItem("api_key"))
