@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+from api.config import settings
 from api.models.database import get_supabase
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,7 @@ def upload_document_image(
         path = f"{customer_id}/{verification_id}.{file_format}"
         content_type = f"image/{file_format}" if file_format != "pdf" else "application/pdf"
 
-        supabase.storage.from_("document_images").upload(
+        supabase.storage.from_(settings.document_bucket).upload(
             path,
             image_bytes,
             file_options={"content-type": content_type},
