@@ -14,10 +14,10 @@ async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T>
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  } else if (apiKey) {
+  if (apiKey) {
     headers["Authorization"] = `Bearer ${apiKey}`;
+  } else if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   const res = await fetch(`${API_BASE}${path}`, {

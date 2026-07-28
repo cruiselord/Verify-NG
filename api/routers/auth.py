@@ -85,21 +85,27 @@ async def signup(body: dict):
     if company_size:
         extras["company_size"] = company_size
 
-    try:
-        customer_data_with_auth = {**customer_data, **extras, "auth_user_id": user.id}
-        customer_result = supabase.table("customers").insert(customer_data_with_auth).execute()
-        customer = customer_result.data[0] if customer_result.data else None
-    except Exception:
+    customer = None
+    for attempt_data in [
+        {**customer_data, **extras, "auth_user_id": user.id},
+        {**customer_data, **extras},
+        customer_data,
+    ]:
         try:
-            customer_data_full = {**customer_data, **extras}
-            customer_result = supabase.table("customers").insert(customer_data_full).execute()
-            customer = customer_result.data[0] if customer_result.data else None
+            r = supabase.table("customers").insert(attempt_data).execute()
+            if r.data:
+                customer = r.data[0]
+                break
         except Exception:
-            customer_result = supabase.table("customers").insert(customer_data).execute()
-            customer = customer_result.data[0] if customer_result.data else None
+            continue
 
     if not customer:
         raise HTTPException(status_code=500, detail={"error": {"code": "CUSTOMER_CREATE_FAILED", "message": "Failed to create customer record", "http_status": 500}})
+
+    try:
+        supabase.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+    except Exception:
+        pass
 
     supabase.table("api_keys").insert({
         "customer_id": customer["id"],

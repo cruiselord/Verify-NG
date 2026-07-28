@@ -92,7 +92,7 @@ export default function VerifyPage() {
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
   }, [retryAfter > 0]);
 
-  const authHeader = token ? `Bearer ${token}` : apiKey ? `Bearer ${apiKey}` : null;
+  const authHeader = apiKey ? `Bearer ${apiKey}` : token ? `Bearer ${token}` : null;
 
   const handleFile = (f: File) => {
     if (!f.type.startsWith("image/") && f.type !== "application/pdf") {

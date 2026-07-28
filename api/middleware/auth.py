@@ -127,6 +127,19 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
             except Exception:
                 pass
 
+        if not customer:
+            if user.email:
+                try:
+                    cust_result = db.table("customers").select("*").eq("email", user.email).execute()
+                    if cust_result.data:
+                        customer = cust_result.data[0]
+                        try:
+                            db.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+
         if not customer and user.email:
             try:
                 display_name = user.email.split("@")[0]
@@ -155,6 +168,9 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                     }).execute()
             except Exception as e:
                 logger.warning(f"Could not auto-provision customer for {user.email}: {e}")
+
+        if not customer:
+            logger.warning(f"No customer found for user {getattr(user, 'email', 'unknown')}")
 
         return {
             "auth_type": "jwt",
