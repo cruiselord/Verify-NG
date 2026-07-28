@@ -8,15 +8,15 @@ from fastapi import APIRouter, Depends, HTTPException, Header
 from api.config import settings
 from api.middleware.jwt_auth import get_current_user
 from api.middleware.auth import generate_api_key, hash_api_key
-from api.models.database import get_supabase
+from api.models.database import get_supabase, get_rest
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _safe_execute(supabase, table_name: str, operation: str, data: dict = None, filters: dict = None) -> dict | list | None:
+def _safe_execute_rest(rest, table_name: str, operation: str, data: dict = None, filters: dict = None) -> dict | list | None:
     try:
-        query = supabase.table(table_name)
+        query = rest.table(table_name)
         if operation == "insert" and data:
             result = query.insert(data).execute()
             return result.data[0] if result.data else None
@@ -54,10 +54,11 @@ async def signup(body: dict):
     if len(password) < 8:
         raise HTTPException(status_code=400, detail={"error": {"code": "VALIDATION_ERROR", "message": "Password must be at least 8 characters", "http_status": 400}})
 
-    supabase = get_supabase()
+    auth_supabase = get_supabase()
+    rest = get_rest()
 
     try:
-        auth_response = supabase.auth.sign_up({"email": email, "password": password})
+        auth_response = auth_supabase.auth.sign_up({"email": email, "password": password})
         user = auth_response.user
         if not user:
             raise HTTPException(status_code=400, detail={"error": {"code": "SIGNUP_FAILED", "message": "Failed to create user", "http_status": 400}})
@@ -94,7 +95,7 @@ async def signup(body: dict):
         customer_data,
     ]:
         try:
-            r = supabase.table("customers").insert(attempt_data).execute()
+            r = rest.table("customers").insert(attempt_data).execute()
             if r.data:
                 customer = r.data[0]
                 break
@@ -105,11 +106,11 @@ async def signup(body: dict):
         raise HTTPException(status_code=500, detail={"error": {"code": "CUSTOMER_CREATE_FAILED", "message": "Failed to create customer record", "http_status": 500}})
 
     try:
-        supabase.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+        rest.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
     except Exception:
         pass
 
-    supabase.table("api_keys").insert({
+    rest.table("api_keys").insert({
         "customer_id": customer["id"],
         "key_hash": hashed,
         "key_prefix": prefix,
@@ -117,14 +118,17 @@ async def signup(body: dict):
         "environment": "test",
     }).execute()
 
-    _safe_execute(supabase, "team_members", "insert", {
-        "customer_id": customer["id"],
-        "auth_user_id": user.id,
-        "email": email,
-        "display_name": display_name,
-        "role": "admin",
-        "joined_at": datetime.utcnow().isoformat(),
-    })
+    try:
+        rest.table("team_members").insert({
+            "customer_id": customer["id"],
+            "auth_user_id": user.id,
+            "email": email,
+            "display_name": display_name,
+            "role": "admin",
+            "joined_at": datetime.utcnow().isoformat(),
+        }).execute()
+    except Exception:
+        pass
 
     return {
         "user": {"id": user.id, "email": email},
@@ -149,10 +153,11 @@ async def login(body: dict):
     if not email or not password:
         raise HTTPException(status_code=400, detail={"error": {"code": "VALIDATION_ERROR", "message": "Email and password are required", "http_status": 400}})
 
-    supabase = get_supabase()
+    auth_supabase = get_supabase()
+    rest = get_rest()
 
     try:
-        auth_response = supabase.auth.sign_in_with_password({"email": email, "password": password})
+        auth_response = auth_supabase.auth.sign_in_with_password({"email": email, "password": password})
         session = auth_response.session
         user = auth_response.user
         if not session or not user:
@@ -163,9 +168,9 @@ async def login(body: dict):
             raise HTTPException(status_code=401, detail={"error": {"code": "AUTH_FAILED", "message": "Invalid email or password", "http_status": 401}})
         raise HTTPException(status_code=401, detail={"error": {"code": "AUTH_FAILED", "message": error_msg, "http_status": 401}})
 
-    customer = _safe_execute(supabase, "customers", "select_first", filters={"auth_user_id": user.id})
+    customer = _safe_execute_rest(rest, "customers", "select_first", filters={"auth_user_id": user.id})
     if not customer:
-        customer = _safe_execute(supabase, "customers", "select_first", filters={"email": email})
+        customer = _safe_execute_rest(rest, "customers", "select_first", filters={"email": email})
 
     return {
         "access_token": session.access_token,
@@ -182,16 +187,16 @@ async def provision_key(
     authorization: Optional[str] = Header(None),
 ):
     from api.middleware.auth import _decode_jwt_payload
-    supabase = get_supabase()
+    rest = get_rest()
 
-    customer = _safe_execute(supabase, "customers", "select_first", filters={"auth_user_id": current_user["id"]})
+    customer = _safe_execute_rest(rest, "customers", "select_first", filters={"auth_user_id": current_user["id"]})
     if not customer:
-        customer = _safe_execute(supabase, "customers", "select_first", filters={"email": current_user.get("email")})
+        customer = _safe_execute_rest(rest, "customers", "select_first", filters={"email": current_user.get("email")})
     if not customer:
         raw_token = (authorization or "").replace("Bearer ", "").strip()
         jwt_email = _decode_jwt_payload(raw_token).get("email", "")
         if jwt_email:
-            customer = _safe_execute(supabase, "customers", "select_first", filters={"email": jwt_email.lower()})
+            customer = _safe_execute_rest(rest, "customers", "select_first", filters={"email": jwt_email.lower()})
     if not customer:
         raise HTTPException(status_code=404, detail={"error": {"code": "CUSTOMER_NOT_FOUND", "message": "No customer record found", "http_status": 404}})
 
@@ -199,7 +204,7 @@ async def provision_key(
     prefix = raw_key[:15] + "..."
 
     try:
-        supabase.table("api_keys").insert({
+        rest.table("api_keys").insert({
             "customer_id": customer["id"],
             "key_hash": hashed,
             "key_prefix": prefix,
@@ -223,19 +228,19 @@ async def logout(current_user: dict = Depends(get_current_user)):
 
 @router.get("/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
-    supabase = get_supabase()
+    rest = get_rest()
 
-    customer = _safe_execute(supabase, "customers", "select_first", filters={"auth_user_id": current_user["id"]})
+    customer = _safe_execute_rest(rest, "customers", "select_first", filters={"auth_user_id": current_user["id"]})
     if not customer:
-        customer = _safe_execute(supabase, "customers", "select_first", filters={"email": current_user["email"]})
+        customer = _safe_execute_rest(rest, "customers", "select_first", filters={"email": current_user["email"]})
 
-    membership = _safe_execute(supabase, "team_members", "select", filters={"auth_user_id": current_user["id"]}) or []
+    membership = _safe_execute_rest(rest, "team_members", "select", filters={"auth_user_id": current_user["id"]}) or []
 
     keys = []
     api_keys_data = None
     if customer:
         try:
-            api_keys_data = supabase.table("api_keys").select("id, key_prefix, name, environment, is_active, last_used_at, created_at").eq("customer_id", customer["id"]).execute()
+            api_keys_data = rest.table("api_keys").select("id, key_prefix, name, environment, is_active, last_used_at, created_at").eq("customer_id", customer["id"]).execute()
             keys = api_keys_data.data if api_keys_data.data else []
         except Exception:
             keys = []
@@ -243,8 +248,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     usage_count = 0
     if customer:
         try:
-            usage_result = supabase.table("usage_events").select("*", count="exact").eq("customer_id", customer["id"]).gte("created_at", datetime.utcnow().replace(day=1).isoformat()).execute()
-            usage_count = usage_result.count if hasattr(usage_result, "count") else 0
+            usage_result = rest.table("usage_events").select("*").eq("customer_id", customer["id"]).execute()
+            usage_count = len(usage_result.data) if usage_result.data else 0
         except Exception:
             usage_count = customer.get("current_month_usage", 0)
 

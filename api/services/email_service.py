@@ -4,7 +4,7 @@ from email.mime.text import MIMEText
 from typing import Optional
 
 from api.config import settings
-from api.models.database import get_supabase
+from api.models.database import get_rest
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,8 @@ def send_email(
 
             if customer_id:
                 try:
-                    supabase = get_supabase()
-                    supabase.table("email_notifications").insert({
+                    rest = get_rest()
+                    rest.table("email_notifications").insert({
                         "customer_id": customer_id,
                         "notification_type": notification_type,
                         "recipient_email": to_email,
@@ -55,8 +55,8 @@ def send_email(
         logger.error(f"Failed to send email to {to_email}: {e}")
         if customer_id:
             try:
-                supabase = get_supabase()
-                supabase.table("email_notifications").insert({
+                rest = get_rest()
+                rest.table("email_notifications").insert({
                     "customer_id": customer_id,
                     "notification_type": notification_type,
                     "recipient_email": to_email,

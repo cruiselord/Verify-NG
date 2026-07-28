@@ -9,7 +9,7 @@ from api.config import settings
 from api.middleware.auth import get_api_key, hash_api_key, get_auth_context
 from api.middleware.rate_limiter import check_rate_limit
 from api.ml.preprocessor import preprocess, ImageQualityError
-from api.models.database import get_supabase
+from api.models.database import get_supabase, get_rest
 from api.models.schemas import KYCVerifyRequest, KYCVerifyResponse
 from api.services.audit_writer import create_audit_record
 from api.services.classifier import resolve_doc_type
@@ -27,9 +27,9 @@ router = APIRouter()
 
 
 def _lookup_customer(api_key: str) -> Optional[dict]:
-    supabase = get_supabase()
+    rest = get_rest()
     key_hash = hash_api_key(api_key)
-    result = supabase.table("api_keys").select("*, customers(*)").eq("key_hash", key_hash).execute()
+    result = rest.table("api_keys").select("*, customers(*)").eq("key_hash", key_hash).execute()
     if not result.data:
         return None
     key_record = result.data[0]
@@ -38,7 +38,7 @@ def _lookup_customer(api_key: str) -> Optional[dict]:
     customer = key_record.get("customers")
     if not customer or not customer.get("is_active"):
         return None
-    supabase.table("api_keys").update({"last_used_at": datetime.utcnow().isoformat()}).eq("id", key_record["id"]).execute()
+    rest.table("api_keys").update({"last_used_at": datetime.utcnow().isoformat()}).eq("id", key_record["id"]).execute()
     return {"customer": customer, "api_key_record": key_record}
 
 
@@ -114,7 +114,7 @@ def run_verification_pipeline(
     processing_time_ms = int((time.time() - start_time) * 1000)
 
     verification_id = generate_verification_id()
-    supabase = get_supabase()
+    rest = get_rest()
     api_key_prefix = api_key[:15]
     image_storage_path = f"{customer['id']}/{verification_id}.{file_format}"
 
@@ -139,7 +139,7 @@ def run_verification_pipeline(
     }
 
     try:
-        supabase.table("verifications").insert(verification_data).execute()
+        rest.table("verifications").insert(verification_data).execute()
     except Exception as e:
         logger.error(f"Failed to save verification {verification_id}: {e}")
 
@@ -147,7 +147,7 @@ def run_verification_pipeline(
     if environment != "test":
         new_usage = customer.get("current_month_usage", 0) + 1
         try:
-            supabase.table("customers").update({
+            rest.table("customers").update({
                 "current_month_usage": new_usage
             }).eq("id", customer["id"]).execute()
             if new_usage >= customer.get("monthly_quota", 0) * 0.8:

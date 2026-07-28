@@ -1,7 +1,7 @@
 import logging
 
 from api.config import settings
-from api.models.database import get_supabase
+from api.models.database import get_rest
 from api.utils.id_generator import generate_audit_id
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ def create_audit_record(
 ) -> str | None:
     try:
         audit_id = generate_audit_id()
-        supabase = get_supabase()
+        rest = get_rest()
 
         data = {
             "id": audit_id,
@@ -37,7 +37,7 @@ def create_audit_record(
             "api_key_prefix": api_key_prefix,
         }
 
-        supabase.table("audit_records").insert(data).execute()
+        rest.table("audit_records").insert(data).execute()
         return audit_id
     except Exception as e:
         logger.error(f"Failed to create audit record for verification {verification_id}: {e}")

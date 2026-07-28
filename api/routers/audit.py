@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.middleware.auth import get_auth_context
-from api.models.database import get_supabase
+from api.models.database import get_rest
 
 router = APIRouter()
 
@@ -12,8 +12,8 @@ async def get_audit_record(audit_record_id: str, auth: dict = Depends(get_auth_c
     if not customer_id:
         raise HTTPException(status_code=401, detail="No customer record found")
 
-    supabase = get_supabase()
-    result = supabase.table("audit_records").select("*").eq("id", audit_record_id).execute()
+    rest = get_rest()
+    result = rest.table("audit_records").select("*").eq("id", audit_record_id).execute()
 
     if not result.data:
         raise HTTPException(status_code=404, detail="Audit record not found")
@@ -31,8 +31,8 @@ async def download_audit_pdf(audit_record_id: str, auth: dict = Depends(get_auth
     if not customer_id:
         raise HTTPException(status_code=401, detail="No customer record found")
 
-    supabase = get_supabase()
-    result = supabase.table("audit_records").select("*").eq("id", audit_record_id).execute()
+    rest = get_rest()
+    result = rest.table("audit_records").select("*").eq("id", audit_record_id).execute()
 
     if not result.data:
         raise HTTPException(status_code=404, detail="Audit record not found")

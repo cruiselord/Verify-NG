@@ -94,11 +94,11 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
         )
 
     if token.startswith("vng_test_") or token.startswith("vng_live_"):
-        from api.models.database import get_supabase as get_db
+        from api.models.database import get_rest
 
-        supabase = get_db()
+        rest = get_rest()
         key_hash = hash_api_key(token)
-        result = supabase.table("api_keys").select("*, customers(*)").eq("key_hash", key_hash).execute()
+        result = rest.table("api_keys").select("*, customers(*)").eq("key_hash", key_hash).execute()
         if not result.data:
             raise HTTPException(status_code=401, detail={"error": {"code": "AUTH_KEY_INVALID", "message": "Invalid API key", "http_status": 401}})
         key_record = result.data[0]
@@ -124,9 +124,9 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
         if not user:
             raise HTTPException(status_code=401, detail={"error": {"code": "AUTH_TOKEN_INVALID", "message": "Token expired or invalid", "http_status": 401}})
 
-        from api.models.database import get_supabase as get_db
+        from api.models.database import get_rest
 
-        db = get_db()
+        rest = get_rest()
         customer = None
 
         jwt_data = _decode_jwt_payload(token)
@@ -135,9 +135,9 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
 
         try:
             if user_id:
-                cust_result = db.table("customers").select("*").eq("auth_user_id", user_id).execute()
-                if cust_result.data:
-                    customer = cust_result.data[0]
+                r = rest.table("customers").select("*").eq("auth_user_id", user_id).execute()
+                if r.data:
+                    customer = r.data[0]
         except Exception:
             pass
 
@@ -147,11 +147,11 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                 emails_to_try.append(user.email.lower())
             for e in emails_to_try:
                 try:
-                    cust_result = db.table("customers").select("*").eq("email", e).execute()
-                    if cust_result.data:
-                        customer = cust_result.data[0]
+                    r = rest.table("customers").select("*").eq("email", e).execute()
+                    if r.data:
+                        customer = r.data[0]
                         try:
-                            db.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
+                            rest.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
                         except Exception:
                             pass
                         break
@@ -168,16 +168,16 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                     "monthly_quota": settings.api_rate_limit_starter * 100,
                     "current_month_usage": 0,
                 }
-                cust_result = db.table("customers").insert(cust_data).execute()
-                if cust_result.data:
-                    customer = cust_result.data[0]
+                r = rest.table("customers").insert(cust_data).execute()
+                if r.data:
+                    customer = r.data[0]
                     try:
-                        db.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
+                        rest.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
                     except Exception:
                         pass
                     raw_key, hashed = generate_api_key("test")
                     prefix = raw_key[:15] + "..."
-                    db.table("api_keys").insert({
+                    rest.table("api_keys").insert({
                         "customer_id": customer["id"],
                         "key_hash": hashed,
                         "key_prefix": prefix,

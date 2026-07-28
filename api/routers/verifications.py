@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.middleware.auth import get_auth_context
-from api.models.database import get_supabase
+from api.models.database import get_rest
 from api.models.schemas import VerificationListItem
 
 router = APIRouter()
@@ -25,8 +25,8 @@ async def list_verifications(
     if not customer_id:
         raise HTTPException(status_code=401, detail="No customer record found")
 
-    supabase = get_supabase()
-    query = supabase.table("verifications").select("*", count="exact").eq("customer_id", customer_id)
+    rest = get_rest()
+    query = rest.table("verifications").select("*").eq("customer_id", customer_id)
 
     if status:
         query = query.eq("status", status)
@@ -60,7 +60,7 @@ async def list_verifications(
         "items": items,
         "page": page,
         "per_page": per_page,
-        "total": result.count if hasattr(result, "count") else len(items),
+        "total": result.count or len(items),
     }
 
 
@@ -70,8 +70,8 @@ async def get_verification(verification_id: str, auth: dict = Depends(get_auth_c
     if not customer_id:
         raise HTTPException(status_code=401, detail="No customer record found")
 
-    supabase = get_supabase()
-    result = supabase.table("verifications").select("*").eq("id", verification_id).execute()
+    rest = get_rest()
+    result = rest.table("verifications").select("*").eq("id", verification_id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Verification not found")
 
