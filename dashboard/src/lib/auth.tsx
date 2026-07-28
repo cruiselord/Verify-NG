@@ -3,6 +3,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { api, MeResponse } from "./api";
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+
 interface AuthContextValue {
   apiKey: string | null;
   token: string | null;
@@ -65,7 +67,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(storedToken);
     }
 
+    const provisionKey = async (t: string) => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/provision-key`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          localStorage.setItem("api_key", data.raw_key);
+          setApiKeyState(data.raw_key);
+        }
+      } catch {
+        // provisioning is optional
+      }
+    };
+
     if (storedToken) {
+      if (!storedKey) {
+        provisionKey(storedToken);
+      }
       api.getMe(storedToken)
         .then((p) => setProfile(p))
         .catch(() => {

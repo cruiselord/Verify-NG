@@ -1,7 +1,9 @@
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Header
 
 from api.config import settings
 from api.middleware.jwt_auth import get_current_user
@@ -175,12 +177,21 @@ async def login(body: dict):
 
 
 @router.post("/provision-key")
-async def provision_key(current_user: dict = Depends(get_current_user)):
+async def provision_key(
+    current_user: dict = Depends(get_current_user),
+    authorization: Optional[str] = Header(None),
+):
+    from api.middleware.auth import _decode_jwt_payload
     supabase = get_supabase()
 
     customer = _safe_execute(supabase, "customers", "select_first", filters={"auth_user_id": current_user["id"]})
     if not customer:
-        customer = _safe_execute(supabase, "customers", "select_first", filters={"email": current_user["email"]})
+        customer = _safe_execute(supabase, "customers", "select_first", filters={"email": current_user.get("email")})
+    if not customer:
+        raw_token = (authorization or "").replace("Bearer ", "").strip()
+        jwt_email = _decode_jwt_payload(raw_token).get("email", "")
+        if jwt_email:
+            customer = _safe_execute(supabase, "customers", "select_first", filters={"email": jwt_email.lower()})
     if not customer:
         raise HTTPException(status_code=404, detail={"error": {"code": "CUSTOMER_NOT_FOUND", "message": "No customer record found", "http_status": 404}})
 

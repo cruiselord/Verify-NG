@@ -1,3 +1,5 @@
+import base64
+import json
 import logging
 import secrets
 import hashlib
@@ -17,6 +19,19 @@ API_KEY_PREFIX_TEST = "vng_test_"
 
 def hash_api_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode()).hexdigest()
+
+
+def _decode_jwt_payload(token: str) -> dict:
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            return {}
+        payload = parts[1]
+        payload += "=" * (4 - len(payload) % 4)
+        decoded = base64.urlsafe_b64decode(payload)
+        return json.loads(decoded)
+    except Exception:
+        return {}
 
 
 def generate_api_key(environment: str = "live") -> tuple[str, str]:
@@ -113,39 +128,42 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
 
         db = get_db()
         customer = None
+
+        jwt_data = _decode_jwt_payload(token)
+        user_id = getattr(user, "id", None) or jwt_data.get("sub")
+        user_email = (getattr(user, "email", None) or jwt_data.get("email", "") or "").lower()
+
         try:
-            cust_result = db.table("customers").select("*").eq("auth_user_id", user.id).execute()
-            if cust_result.data:
-                customer = cust_result.data[0]
-        except Exception:
-            pass
-        if not customer:
-            try:
-                cust_result = db.table("customers").select("*").eq("email", user.email).execute()
+            if user_id:
+                cust_result = db.table("customers").select("*").eq("auth_user_id", user_id).execute()
                 if cust_result.data:
                     customer = cust_result.data[0]
-            except Exception:
-                pass
+        except Exception:
+            pass
 
-        if not customer:
-            if user.email:
+        if not customer and user_email:
+            emails_to_try = [user_email]
+            if getattr(user, "email", None) and user.email.lower() != user_email:
+                emails_to_try.append(user.email.lower())
+            for e in emails_to_try:
                 try:
-                    cust_result = db.table("customers").select("*").eq("email", user.email).execute()
+                    cust_result = db.table("customers").select("*").eq("email", e).execute()
                     if cust_result.data:
                         customer = cust_result.data[0]
                         try:
-                            db.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+                            db.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
                         except Exception:
                             pass
+                        break
                 except Exception:
                     pass
 
-        if not customer and user.email:
+        if not customer and user_email:
             try:
-                display_name = user.email.split("@")[0]
+                display_name = user_email.split("@")[0]
                 cust_data = {
                     "company_name": display_name,
-                    "email": user.email,
+                    "email": user_email,
                     "plan_id": "starter",
                     "monthly_quota": settings.api_rate_limit_starter * 100,
                     "current_month_usage": 0,
@@ -154,7 +172,7 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                 if cust_result.data:
                     customer = cust_result.data[0]
                     try:
-                        db.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+                        db.table("customers").update({"auth_user_id": user_id}).eq("id", customer["id"]).execute()
                     except Exception:
                         pass
                     raw_key, hashed = generate_api_key("test")
@@ -167,10 +185,10 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                         "environment": "test",
                     }).execute()
             except Exception as e:
-                logger.warning(f"Could not auto-provision customer for {user.email}: {e}")
+                logger.warning(f"Could not auto-provision customer for {user_email}: {e}")
 
         if not customer:
-            logger.warning(f"No customer found for user {getattr(user, 'email', 'unknown')}")
+            logger.warning(f"No customer found. JWT sub={jwt_data.get('sub', 'N/A')} email={user_email}")
 
         return {
             "auth_type": "jwt",
