@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useRef, DragEvent, ChangeEvent } from "react";
+import { useState, useRef, useEffect, DragEvent, ChangeEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Upload, FileText, Shield, CheckCircle, XCircle, AlertTriangle,
   Scan, Brain, Fingerprint, FileCheck, Loader2, Eye, ChevronDown,
-  Copy, Download, ArrowRight, Sparkles,
+  Copy, Download, ArrowRight, Sparkles, Clock,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { VerificationDetail } from "@/lib/api";
@@ -68,8 +68,29 @@ export default function VerifyPage() {
   const [dragOver, setDragOver] = useState(false);
   const [sandboxMode, setSandboxMode] = useState(false);
   const [pipelineSteps, setPipelineSteps] = useState<PipelineStep[]>([]);
+  const [retryAfter, setRetryAfter] = useState(0);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { apiKey, token } = useAuth();
+
+  useEffect(() => {
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, []);
+
+  useEffect(() => {
+    if (retryAfter > 0) {
+      intervalRef.current = setInterval(() => {
+        setRetryAfter((prev) => {
+          if (prev <= 1) {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [retryAfter > 0]);
 
   const authHeader = token ? `Bearer ${token}` : apiKey ? `Bearer ${apiKey}` : null;
 
@@ -130,6 +151,7 @@ export default function VerifyPage() {
     setLoading(true);
     setError("");
     setResult(null);
+    setRetryAfter(0);
 
     const steps: PipelineStep[] = [
       { id: "upload", label: "Uploading document", status: "running" },
@@ -170,7 +192,6 @@ export default function VerifyPage() {
       await new Promise((r) => setTimeout(r, 150));
 
       advance(["detect", "ocr"]);
-      let data: Record<string, unknown>;
 
       if (sandboxMode) {
         const sandboxIdType = idType === "AUTO" ? "NIN" : (DOC_TYPE_MAP[idType] || idType);
@@ -179,29 +200,43 @@ export default function VerifyPage() {
           headers: { "Content-Type": "application/json", Authorization: authHeader },
           body: JSON.stringify({ id_type: sandboxIdType }),
         });
+        if (res.status === 429) {
+          const retry = parseInt(res.headers.get("Retry-After") || "30", 10);
+          setRetryAfter(retry);
+          throw new Error(`Rate limit exceeded. Retry in ${retry}s`);
+        }
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || err.error?.message || `HTTP ${res.status}`);
         }
-        data = await res.json();
+        const data = await res.json();
+        advance(["forgery", "validate", "audit"]);
+        await new Promise((r) => setTimeout(r, 200));
+        advance(["done"]);
+        await new Promise((r) => setTimeout(r, 150));
+        setResult(normalizeVerification(data));
       } else {
         const res = await fetch(`${API_BASE}/kyc/verify`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: authHeader },
           body: JSON.stringify({ image_base64: base64, image_format: format, id_type: idType }),
         });
+        if (res.status === 429) {
+          const retry = parseInt(res.headers.get("Retry-After") || "30", 10);
+          setRetryAfter(retry);
+          throw new Error(`Rate limit exceeded. Retry in ${retry}s`);
+        }
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail?.error?.message || err.error?.message || `HTTP ${res.status}`);
         }
-        data = await res.json();
+        const data = await res.json();
+        advance(["forgery", "validate", "audit"]);
+        await new Promise((r) => setTimeout(r, 200));
+        advance(["done"]);
+        await new Promise((r) => setTimeout(r, 150));
+        setResult(normalizeVerification(data));
       }
-
-      advance(["forgery", "validate", "audit"]);
-      await new Promise((r) => setTimeout(r, 200));
-      advance(["done"]);
-      await new Promise((r) => setTimeout(r, 150));
-      setResult(normalizeVerification(data));
     } catch (err) {
       fail("ocr");
       setError(err instanceof Error ? err.message : "Verification failed");
@@ -260,7 +295,23 @@ export default function VerifyPage() {
         </div>
       )}
 
-      {error && (
+      {retryAfter > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 bg-amber-50 text-amber-800 rounded-xl border border-amber-200 text-sm flex items-start gap-3"
+        >
+          <Clock className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium">Rate limit reached</p>
+            <p className="text-xs mt-0.5">
+              You can try again in <span className="font-mono font-bold text-base">{retryAfter}</span> second{retryAfter !== 1 ? "s" : ""}
+            </p>
+          </div>
+        </motion.div>
+      )}
+
+      {error && retryAfter === 0 && (
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -341,10 +392,10 @@ export default function VerifyPage() {
           </div>
 
           <motion.button
-            whileHover={file && !loading && authHeader ? { scale: 1.01 } : {}}
-            whileTap={file && !loading && authHeader ? { scale: 0.99 } : {}}
+            whileHover={file && !loading && !retryAfter && authHeader ? { scale: 1.01 } : {}}
+            whileTap={file && !loading && !retryAfter && authHeader ? { scale: 0.99 } : {}}
             onClick={runPipeline}
-            disabled={!file || loading || !authHeader}
+            disabled={!file || loading || !!retryAfter || !authHeader}
             className="w-full py-3 px-4 bg-brand text-white rounded-xl font-medium text-sm 
               disabled:opacity-40 disabled:cursor-not-allowed 
               hover:bg-brand-hover transition-colors flex items-center justify-center gap-2"
@@ -353,6 +404,11 @@ export default function VerifyPage() {
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Processing...
+              </>
+            ) : retryAfter > 0 ? (
+              <>
+                <Clock className="w-4 h-4" />
+                Retry in {retryAfter}s
               </>
             ) : (
               <>
@@ -366,7 +422,7 @@ export default function VerifyPage() {
 
         <div className="lg:col-span-3 space-y-4">
           <AnimatePresence mode="wait">
-            {!result && !loading && !error && (
+            {!result && !loading && !error && retryAfter === 0 && (
               <motion.div
                 key="empty"
                 initial={{ opacity: 0 }}

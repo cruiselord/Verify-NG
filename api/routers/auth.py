@@ -42,6 +42,9 @@ async def signup(body: dict):
     password = body.get("password", "")
     company_name = body.get("company_name", "").strip()
     display_name = body.get("display_name", "").strip() or company_name or email.split("@")[0]
+    use_case = body.get("use_case", "").strip()
+    referral_source = body.get("referral_source", "").strip()
+    company_size = body.get("company_size", "").strip()
 
     if not email or not password:
         raise HTTPException(status_code=400, detail={"error": {"code": "VALIDATION_ERROR", "message": "Email and password are required", "http_status": 400}})
@@ -74,13 +77,26 @@ async def signup(body: dict):
         "current_month_usage": 0,
     }
 
+    extras = {}
+    if use_case:
+        extras["use_case"] = use_case
+    if referral_source:
+        extras["referral_source"] = referral_source
+    if company_size:
+        extras["company_size"] = company_size
+
     try:
-        customer_data_with_auth = {**customer_data, "auth_user_id": user.id}
+        customer_data_with_auth = {**customer_data, **extras, "auth_user_id": user.id}
         customer_result = supabase.table("customers").insert(customer_data_with_auth).execute()
         customer = customer_result.data[0] if customer_result.data else None
     except Exception:
-        customer_result = supabase.table("customers").insert(customer_data).execute()
-        customer = customer_result.data[0] if customer_result.data else None
+        try:
+            customer_data_full = {**customer_data, **extras}
+            customer_result = supabase.table("customers").insert(customer_data_full).execute()
+            customer = customer_result.data[0] if customer_result.data else None
+        except Exception:
+            customer_result = supabase.table("customers").insert(customer_data).execute()
+            customer = customer_result.data[0] if customer_result.data else None
 
     if not customer:
         raise HTTPException(status_code=500, detail={"error": {"code": "CUSTOMER_CREATE_FAILED", "message": "Failed to create customer record", "http_status": 500}})
@@ -101,11 +117,6 @@ async def signup(body: dict):
         "role": "admin",
         "joined_at": datetime.utcnow().isoformat(),
     })
-
-    try:
-        supabase.rpc("get_supabase").execute()
-    except Exception:
-        pass
 
     return {
         "user": {"id": user.id, "email": email},
