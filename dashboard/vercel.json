@@ -1,0 +1,10 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "outputDirectory": ".next",
+  "env": {
+    "NEXT_PUBLIC_API_URL": "https://verify-api-production-243f.up.railway.app",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://hzcsnfhtqhfqftseuqxf.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6Y3NuZmh0cWhmcWZ0c2V1cXhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDA3MTA0NDAsImV4cCI6MjA1NjI4NjQ0MH0.3qk2XWLcwhExMsln9xIlftHG6kM5UERrHiLnM-lHSJ4"
+  }
+}
