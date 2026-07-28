@@ -1,0 +1,213 @@
+{
+  "info": {
+    "name": "VerifyNG API",
+    "description": "VerifyNG - Nigerian Identity OCR & KYC Verification API\n\nBase URLs:\n- Local: http://localhost:8000\n- Sandbox: https://sandbox.api.verifing.co/v1\n- Production: https://api.verifing.co/v1\n\nAuth: Bearer token in Authorization header",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "api_key", "value": "vng_test_YOUR_KEY_HERE", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Check Health",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/health", "host": ["{{base_url}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "KYC Verification",
+      "item": [
+        {
+          "name": "Verify NIN (base64)",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_base64\": \"REPLACE_WITH_BASE64_ENCODED_IMAGE\",\n  \"image_format\": \"jpeg\",\n  \"id_type\": \"NIN\",\n  \"metadata\": {\n    \"reference_id\": \"CUST-00123\"\n  }\n}"
+            },
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        },
+        {
+          "name": "Verify Passport (base64)",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_base64\": \"REPLACE_WITH_BASE64_ENCODED_IMAGE\",\n  \"image_format\": \"jpeg\",\n  \"id_type\": \"PASSPORT\",\n  \"metadata\": {\n    \"reference_id\": \"CUST-00124\"\n  }\n}"
+            },
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        },
+        {
+          "name": "Verify Auto-Detect",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_base64\": \"REPLACE_WITH_BASE64_ENCODED_IMAGE\",\n  \"image_format\": \"jpeg\",\n  \"id_type\": \"AUTO\",\n  \"metadata\": {\n    \"reference_id\": \"CUST-00125\"\n  }\n}"
+            },
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verifications",
+      "item": [
+        {
+          "name": "List Verifications",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/verifications/?page=1&per_page=25",
+              "host": ["{{base_url}}"],
+              "path": ["verifications"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "25" },
+                { "key": "status", "value": null, "disabled": true },
+                { "key": "document_type", "value": null, "disabled": true },
+                { "key": "date_from", "value": null, "disabled": true },
+                { "key": "date_to", "value": null, "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Verification Detail",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": { "raw": "{{base_url}}/verifications/ver_REPLACE_WITH_ID", "host": ["{{base_url}}"], "path": ["verifications", "ver_REPLACE_WITH_ID"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "item": [
+        {
+          "name": "Get Audit Record",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": { "raw": "{{base_url}}/audit/aud_REPLACE_WITH_ID", "host": ["{{base_url}}"], "path": ["audit", "aud_REPLACE_WITH_ID"] }
+          }
+        },
+        {
+          "name": "Download Audit PDF",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": { "raw": "{{base_url}}/audit/aud_REPLACE_WITH_ID/pdf", "host": ["{{base_url}}"], "path": ["audit", "aud_REPLACE_WITH_ID", "pdf"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "item": [
+        {
+          "name": "Create API Key",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Production Key\",\n  \"environment\": \"live\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/account/keys", "host": ["{{base_url}}"], "path": ["account", "keys"] }
+          }
+        },
+        {
+          "name": "Revoke API Key",
+          "event": [],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": { "raw": "{{base_url}}/account/keys/KEY_ID_TO_REVOKE", "host": ["{{base_url}}"], "path": ["account", "keys", "KEY_ID_TO_REVOKE"] }
+          }
+        },
+        {
+          "name": "Get Usage Stats",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" }],
+            "url": { "raw": "{{base_url}}/account/usage", "host": ["{{base_url}}"], "path": ["account", "usage"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Scenarios",
+      "item": [
+        {
+          "name": "No Auth Key",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        },
+        {
+          "name": "Invalid Auth Key",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer invalid_key_12345", "type": "text" }],
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        },
+        {
+          "name": "Empty Image",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{api_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_base64\": \"\",\n  \"image_format\": \"jpeg\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/kyc/verify", "host": ["{{base_url}}"], "path": ["kyc", "verify"] }
+          }
+        }
+      ]
+    }
+  ]
+}
