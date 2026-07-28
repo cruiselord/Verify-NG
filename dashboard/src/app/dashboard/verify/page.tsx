@@ -92,7 +92,9 @@ export default function VerifyPage() {
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
   }, [retryAfter > 0]);
 
-  const authHeader = apiKey ? `Bearer ${apiKey}` : token ? `Bearer ${token}` : null;
+  const effectiveKey = apiKey || (typeof window !== "undefined" ? localStorage.getItem("api_key") : null);
+  const effectiveToken = token || (typeof window !== "undefined" ? localStorage.getItem("access_token") : null);
+  const authHeader = effectiveKey ? `Bearer ${effectiveKey}` : effectiveToken ? `Bearer ${effectiveToken}` : null;
 
   const handleFile = (f: File) => {
     if (!f.type.startsWith("image/") && f.type !== "application/pdf") {
