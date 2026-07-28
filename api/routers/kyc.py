@@ -116,7 +116,7 @@ def run_verification_pipeline(
     verification_id = generate_verification_id()
     supabase = get_supabase()
     api_key_prefix = api_key[:15]
-    document_image_path = f"{customer['id']}/{verification_id}.{file_format}"
+    image_storage_path = f"{customer['id']}/{verification_id}.{file_format}"
 
     verification_data = {
         "id": verification_id,
@@ -135,7 +135,7 @@ def run_verification_pipeline(
         "processing_time_ms": processing_time_ms,
         "model_version": "ovisocr2-1.0",
         "requesting_ip": requesting_ip,
-        "document_image_path": document_image_path,
+        "image_storage_path": image_storage_path,
     }
 
     try:

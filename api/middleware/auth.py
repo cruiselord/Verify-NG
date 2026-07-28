@@ -133,18 +133,17 @@ async def get_auth_context(authorization: Optional[str] = Header(None)) -> dict:
                 cust_data = {
                     "company_name": display_name,
                     "email": user.email,
-                    "display_name": display_name,
                     "plan_id": "starter",
                     "monthly_quota": settings.api_rate_limit_starter * 100,
                     "current_month_usage": 0,
                 }
-                try:
-                    cust_data_with_auth = {**cust_data, "auth_user_id": user.id}
-                    cust_result = db.table("customers").insert(cust_data_with_auth).execute()
-                except Exception:
-                    cust_result = db.table("customers").insert(cust_data).execute()
+                cust_result = db.table("customers").insert(cust_data).execute()
                 if cust_result.data:
                     customer = cust_result.data[0]
+                    try:
+                        db.table("customers").update({"auth_user_id": user.id}).eq("id", customer["id"]).execute()
+                    except Exception:
+                        pass
                     raw_key, hashed = generate_api_key("test")
                     prefix = raw_key[:15] + "..."
                     db.table("api_keys").insert({
