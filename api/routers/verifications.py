@@ -10,7 +10,7 @@ from api.models.schemas import VerificationListItem
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 async def list_verifications(
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=1, le=100),
