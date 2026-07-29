@@ -84,10 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    if (storedToken) {
-      if (!storedKey) {
-        provisionKey(storedToken);
-      }
+    if (storedToken && !storedKey) {
+      provisionKey(storedToken);
       api.getMe(storedToken)
         .then((p) => setProfile(p))
         .catch(() => {
