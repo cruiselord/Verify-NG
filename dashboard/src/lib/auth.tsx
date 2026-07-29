@@ -50,7 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(p);
         return p;
       } catch {
-        // token expired
+        localStorage.removeItem("access_token");
+        setToken(null);
       }
     }
     return null;
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .then((p) => setProfile(p))
         .catch(() => {
           localStorage.removeItem("access_token");
+          setToken(null);
           if (!storedKey) {
             setIsLoading(false);
           }
@@ -120,6 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(p);
     } catch {
       // continue anyway
+    }
+    try {
+      const res = await fetch(`${API_BASE}/auth/provision-key`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem("api_key", data.raw_key);
+        setApiKeyState(data.raw_key);
+      }
+    } catch {
+      // provisioning is optional
     }
   };
 
