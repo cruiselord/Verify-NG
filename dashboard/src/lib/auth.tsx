@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { api, MeResponse } from "./api";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
 interface AuthContextValue {
   apiKey: string | null;

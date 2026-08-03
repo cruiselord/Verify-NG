@@ -39,7 +39,7 @@ const DOC_TYPE_MAP: Record<string, string> = {
   VOTERS_CARD: "PVC", BVN_CARD: "BVN", CAC_CERTIFICATE: "CAC",
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
 function normalizeVerification(data: Record<string, unknown>): VerificationDetail {
   return {

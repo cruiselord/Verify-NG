@@ -20,7 +20,7 @@ export default function AuditPage() {
   const effectiveKey = apiKey || (typeof window !== "undefined" ? localStorage.getItem("api_key") : null);
   const effectiveToken = token || (typeof window !== "undefined" ? localStorage.getItem("access_token") : null);
   const authHeader = effectiveKey ? `Bearer ${effectiveKey}` : effectiveToken ? `Bearer ${effectiveToken}` : null;
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
   const fetchRecord = async () => {
     if (!auditId.trim()) return;

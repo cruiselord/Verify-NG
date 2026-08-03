@@ -25,7 +25,7 @@ function getSupabaseClient() {
 
 export async function signUp(email: string, password: string, companyName?: string) {
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app"}/auth/signup`,
+    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app"}/auth/signup`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -41,7 +41,7 @@ export async function signUp(email: string, password: string, companyName?: stri
 
 export async function signIn(email: string, password: string) {
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app"}/auth/login`,
+    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app"}/auth/login`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -57,7 +57,7 @@ export async function signIn(email: string, password: string) {
 
 export async function getMe(token: string) {
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app"}/auth/me`,
+    `${process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app"}/auth/me`,
     {
       headers: { Authorization: `Bearer ${token}` },
     }

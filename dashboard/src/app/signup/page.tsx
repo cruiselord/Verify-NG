@@ -37,7 +37,7 @@ const COMPANY_SIZES = [
   { value: "1000+", label: "1,000+ employees" },
 ];
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
 export default function SignupPage() {
   const [step, setStep] = useState(0);

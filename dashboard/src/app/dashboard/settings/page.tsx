@@ -331,7 +331,7 @@ export default function SettingsPage() {
           <h2 className="font-semibold text-sm">API Base URL</h2>
         </div>
         <code className="text-sm bg-gray-50 border border-border px-3 py-2.5 rounded-xl block break-all font-mono">
-          {process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app"}
+          {process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app"}
         </code>
       </Card>
     </motion.div>

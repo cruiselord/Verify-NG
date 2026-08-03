@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { signIn } from "@/lib/supabase";
 import { Shield, Mail, Lock, KeyRound, CheckCircle, Loader2 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"email" | "apikey">("email");

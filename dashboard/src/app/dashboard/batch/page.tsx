@@ -21,7 +21,7 @@ const DOC_TYPES = [
 ];
 
 const MAX_FILES = 3;
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-243f.up.railway.app";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://verify-api-production-f345.up.railway.app";
 
 interface BatchFile {
   file: File;
